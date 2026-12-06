@@ -77,13 +77,13 @@ col1, col2, col3 = st.columns(3)
 with col1:
     st.metric(
         "⚖️ Peso",
-        f"{peso} kg"
+        f"{float(peso):.2f} kg"
     )
 
 with col2:
     st.metric(
         "💧 Vazamento",
-        f"{vazamento} %"
+        f"{float(vazamento):.2f} %"
     )
 
 with col3:
@@ -100,6 +100,19 @@ df_peso = historico_feed("pesokg")
 
 if not df_peso.empty:
 
+    # Ajusta horário para São Paulo
+    df_peso["created_at"] = (
+        pd.to_datetime(df_peso["created_at"], utc=True)
+        .dt.tz_convert("America/Sao_Paulo")
+    )
+
+    # Última atualização
+    ultima_atualizacao = (
+        df_peso["created_at"]
+        .max()
+        .strftime("%d/%m/%Y %H:%M:%S")
+    )
+
     fig = px.line(
         df_peso.sort_values("created_at"),
         x="created_at",
@@ -107,7 +120,17 @@ if not df_peso.empty:
         title="Histórico de Peso"
     )
 
+    fig.update_layout(
+        height=350,
+        xaxis_title="Horário",
+        yaxis_title="Peso (kg)"
+    )
+
     st.plotly_chart(
         fig,
         use_container_width=True
+    )
+
+    st.caption(
+        f"🕒 Última atualização: {ultima_atualizacao}"
     )
