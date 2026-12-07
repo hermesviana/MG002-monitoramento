@@ -32,7 +32,7 @@ def ler_feed(feed):
 
 
 peso = ler_feed("pesokg")
-vazamento = ler_feed("vazamentopct")
+utilizado = ler_feed("utilizadopct")
 alerta = ler_feed("alerta")
 
 def historico_feed(feed, limite=20):
@@ -82,8 +82,8 @@ with col1:
 
 with col2:
     st.metric(
-        "💧 Vazamento",
-        f"{float(vazamento):.2f} %"
+        "💧 Utilizado",
+        f"{float(utilizado):.2f} %"
     )
 
 with col3:
@@ -96,28 +96,28 @@ st.success("Sistema Online ✅")
 
 st.divider()
 
-df_peso = historico_feed("pesokg")
+df_utilizado = historico_feed("utilizadopct")
 
-if not df_peso.empty:
+if not df_utilizado.empty:
 
     # Ajusta horário para São Paulo
-    df_peso["created_at"] = (
-        pd.to_datetime(df_peso["created_at"], utc=True)
+    df_utilizado["created_at"] = (
+        pd.to_datetime(df_utilizado["created_at"], utc=True)
         .dt.tz_convert("America/Sao_Paulo")
     )
 
     # Última atualização
     ultima_atualizacao = (
-        df_peso["created_at"]
+        df_utilizado["created_at"]
         .max()
         .strftime("%d/%m/%Y %H:%M:%S")
     )
 
     fig = px.line(
-        df_peso.sort_values("created_at"),
+        df_utilizado.sort_values("created_at"),
         x="created_at",
         y="value",
-        title="Histórico de Peso"
+        title="Histórico de Utilização"
     )
 
     fig.update_layout(
