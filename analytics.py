@@ -4,7 +4,10 @@ import pandas as pd
 import plotly.express as px
 from streamlit_autorefresh import st_autorefresh
 
-# CONFIGURAÇÃO
+# ==========================
+# CONFIGURAÇÕES
+# ==========================
+
 USERNAME = st.secrets["USERNAME"]
 AIO_KEY = st.secrets["AIO_KEY"]
 
@@ -12,14 +15,24 @@ headers = {
     "X-AIO-Key": AIO_KEY
 }
 
-# FUNÇÃO PARA LER O ÚLTIMO VALOR
+LIMITE_HISTORICO = 500
+
+# ==========================
+# FUNÇÕES
+# ==========================
+
 def ler_feed(feed):
     url = f"https://io.adafruit.com/api/v2/{USERNAME}/feeds/{feed}/data?limit=1"
 
     try:
-        resposta = requests.get(url, headers=headers)
+        resposta = requests.get(
+            url,
+            headers=headers,
+            timeout=5
+        )
 
         if resposta.status_code == 200:
+
             dados = resposta.json()
 
             if len(dados) > 0:
@@ -31,36 +44,59 @@ def ler_feed(feed):
     return "N/D"
 
 
-peso = ler_feed("pesokg")
-utilizado = ler_feed("utilizadopct")
-alerta = ler_feed("alerta")
+def historico_feed(feed, limite=LIMITE_HISTORICO):
 
-def historico_feed(feed, limite=20):
-
-    url = f"https://io.adafruit.com/api/v2/{USERNAME}/feeds/{feed}/data?limit={limite}"
-
-    resposta = requests.get(
-        url,
-        headers=headers,
-        timeout=5
+    url = (
+        f"https://io.adafruit.com/api/v2/"
+        f"{USERNAME}/feeds/{feed}/data?limit={limite}"
     )
 
-    if resposta.status_code != 200:
+    try:
+
+        resposta = requests.get(
+            url,
+            headers=headers,
+            timeout=5
+        )
+
+        if resposta.status_code != 200:
+            return pd.DataFrame()
+
+        dados = resposta.json()
+
+        df = pd.DataFrame(dados)
+
+        if not df.empty:
+
+            if feed != "alerta":
+                df["value"] = pd.to_numeric(
+                    df["value"],
+                    errors="coerce"
+                )
+
+            df["created_at"] = (
+                pd.to_datetime(
+                    df["created_at"],
+                    utc=True
+                )
+                .dt.tz_convert("America/Sao_Paulo")
+            )
+
+            # Ordem cronológica
+            df = df.sort_values("created_at")
+
+        return df
+
+    except Exception:
         return pd.DataFrame()
 
-    dados = resposta.json()
 
-    df = pd.DataFrame(dados)
+# ==========================
+# PÁGINA
+# ==========================
 
-    if not df.empty:
-        df["value"] = pd.to_numeric(df["value"])
-        df["created_at"] = pd.to_datetime(df["created_at"])
-
-    return df
-
-# INTERFACE
 st.set_page_config(
-    page_title="Projeto ADA",
+    page_title="Sistema de Monitoramento GLP",
     page_icon="📡",
     layout="wide"
 )
@@ -70,21 +106,60 @@ st_autorefresh(
     key="refresh"
 )
 
-st.title("📡 Projeto ADA")
+# ==========================
+# LEITURA DOS ÚLTIMOS VALORES
+# ==========================
+
+peso = ler_feed("pesokg")
+utilizado = ler_feed("utilizadopct")
+alerta = ler_feed("alerta")
+
+# ==========================
+# LEITURA DOS HISTÓRICOS
+# ==========================
+
+df_peso = historico_feed(
+    "pesokg",
+    limite=LIMITE_HISTORICO
+)
+
+df_consumo = historico_feed(
+    "utilizadopct",
+    limite=LIMITE_HISTORICO
+)
+
+df_alerta = historico_feed(
+    "alerta",
+    limite=LIMITE_HISTORICO
+)
+
+# ==========================
+# CABEÇALHO
+# ==========================
+
+st.title("📡 Sistema de Monitoramento GLP")
 
 col1, col2, col3 = st.columns(3)
 
 with col1:
-    st.metric(
-        "⚖️ Peso",
-        f"{float(peso):.2f} kg"
-    )
+
+    try:
+        st.metric(
+            "⚖️ Peso",
+            f"{float(peso):.2f} kg"
+        )
+    except:
+        st.metric("⚖️ Peso", peso)
 
 with col2:
-    st.metric(
-        "💧 Utilizado",
-        f"{float(utilizado):.2f} %"
-    )
+
+    try:
+        st.metric(
+            "💧 Utilizado",
+            f"{float(utilizado):.2f} %"
+        )
+    except:
+        st.metric("💧 Utilizado", utilizado)
 
 with col3:
     st.metric(
@@ -94,43 +169,153 @@ with col3:
 
 st.success("Sistema Online ✅")
 
-st.divider()
+# ==========================
+# ÚLTIMA ATUALIZAÇÃO
+# ==========================
 
-df_utilizado = historico_feed("utilizadopct")
+if not df_peso.empty:
 
-if not df_utilizado.empty:
-
-    # Ajusta horário para São Paulo
-    df_utilizado["created_at"] = (
-        pd.to_datetime(df_utilizado["created_at"], utc=True)
-        .dt.tz_convert("America/Sao_Paulo")
-    )
-
-    # Última atualização
-    ultima_atualizacao = (
-        df_utilizado["created_at"]
+    ultima = (
+        df_peso["created_at"]
         .max()
         .strftime("%d/%m/%Y %H:%M:%S")
     )
 
-    fig = px.line(
-        df_utilizado.sort_values("created_at"),
-        x="created_at",
-        y="value",
-        title="Histórico de Utilização"
+    st.caption(
+        f"🕒 Última atualização: {ultima}"
     )
 
-    fig.update_layout(
-        height=350,
-        xaxis_title="Horário",
-        yaxis_title="Peso (kg)"
+st.divider()
+
+# ==========================
+# GRÁFICOS
+# ==========================
+
+col1, col2 = st.columns(2)
+
+# --------------------------
+# PESO
+# --------------------------
+
+with col1:
+
+    if not df_peso.empty:
+
+        fig_peso = px.line(
+            df_peso,
+            x="created_at",
+            y="value",
+            title="⚖️ Histórico de Peso"
+        )
+
+        fig_peso.update_layout(
+            height=380,
+            xaxis_title="Horário",
+            yaxis_title="Peso (kg)"
+        )
+
+        st.plotly_chart(
+            fig_peso,
+            use_container_width=True
+        )
+
+# --------------------------
+# CONSUMO
+# --------------------------
+
+with col2:
+
+    if not df_consumo.empty:
+
+        fig_consumo = px.area(
+            df_consumo,
+            x="created_at",
+            y="value",
+            title="💧 Histórico de Utilização"
+        )
+
+        fig_consumo.update_layout(
+            height=380,
+            xaxis_title="Horário",
+            yaxis_title="Utilizado (%)"
+        )
+
+        st.plotly_chart(
+            fig_consumo,
+            use_container_width=True
+        )
+
+# ==========================
+# TIMELINE DE ALERTAS
+# ==========================
+
+st.divider()
+
+st.subheader(
+    "🚨 Linha do Tempo de Alertas"
+)
+
+if not df_alerta.empty:
+
+    mapa_cores = {
+        "Normal": "#2ecc71",
+        "Atenção": "#f1c40f",
+        "Alerta": "#e74c3c"
+    }
+
+    fig_alerta = px.scatter(
+        df_alerta,
+        x="created_at",
+        y=["Status"] * len(df_alerta),
+        color="value",
+        color_discrete_map=mapa_cores,
+        title="Eventos de Status"
+    )
+
+    fig_alerta.update_layout(
+        height=220,
+        yaxis_title=""
     )
 
     st.plotly_chart(
-        fig,
+        fig_alerta,
         use_container_width=True
     )
 
-    st.caption(
-        f"🕒 Última atualização: {ultima_atualizacao}"
-    )
+# ==========================
+# TABELA DE EVENTOS
+# ==========================
+
+if not df_alerta.empty:
+
+    alertas_reais = df_alerta[
+        df_alerta["value"] != "Normal"
+    ]
+
+    if not alertas_reais.empty:
+
+        st.subheader(
+            "📋 Histórico de Alertas"
+        )
+
+        tabela = (
+            alertas_reais[
+                ["created_at", "value"]
+            ]
+            .sort_values(
+                "created_at",
+                ascending=False
+            )
+            .rename(
+                columns={
+                    "created_at": "Horário",
+                    "value": "Status"
+                }
+            )
+        )
+
+        st.dataframe(
+            tabela,
+            use_container_width=True,
+            hide_index=True
+        )
