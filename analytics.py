@@ -111,7 +111,7 @@ st_autorefresh(
 # ==========================
 
 peso = ler_feed("pesokg")
-utilizado = ler_feed("utilizadopct")
+disponivel = ler_feed("utilizadopct")
 alerta = ler_feed("alerta")
 
 # ==========================
@@ -122,8 +122,7 @@ df_peso = historico_feed(
     "pesokg",
     limite=LIMITE_HISTORICO
 )
-
-df_consumo = historico_feed(
+df_disponivel = historico_feed(
     "utilizadopct",
     limite=LIMITE_HISTORICO
 )
@@ -155,12 +154,14 @@ with col2:
 
     try:
         st.metric(
-            "💧 Utilizado",
-            f"{float(utilizado):.2f} %"
+            "🛢️ Disponível",
+            f"{float(disponivel):.2f} %"
         )
     except:
-        st.metric("💧 Utilizado", utilizado)
-
+        st.metric(
+            "🛢️ Disponível",
+            disponivel
+        )
 with col3:
     st.metric(
         "🚨 Alerta",
@@ -216,7 +217,7 @@ with col1:
 
         st.plotly_chart(
             fig_peso,
-            use_container_width=True
+            width="stretch"
         )
 
 # --------------------------
@@ -225,26 +226,25 @@ with col1:
 
 with col2:
 
-    if not df_consumo.empty:
+    if not df_disponivel.empty:
 
-        fig_consumo = px.area(
-            df_consumo,
+        fig_disponivel = px.area(
+            df_disponivel,
             x="created_at",
             y="value",
-            title="💧 Histórico de Utilização"
+            title="🛢️ Histórico de GLP Disponível"
         )
 
-        fig_consumo.update_layout(
+        fig_disponivel.update_layout(
             height=380,
             xaxis_title="Horário",
-            yaxis_title="Utilizado (%)"
+            yaxis_title="GLP Disponível (%)"
         )
 
         st.plotly_chart(
-            fig_consumo,
-            use_container_width=True
+            fig_disponivel,
+            width="stretch"
         )
-
 # ==========================
 # TIMELINE DE ALERTAS
 # ==========================
@@ -279,9 +279,8 @@ if not df_alerta.empty:
 
     st.plotly_chart(
         fig_alerta,
-        use_container_width=True
+        width="stretch"
     )
-
 # ==========================
 # TABELA DE EVENTOS
 # ==========================
@@ -316,6 +315,6 @@ if not df_alerta.empty:
 
         st.dataframe(
             tabela,
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
