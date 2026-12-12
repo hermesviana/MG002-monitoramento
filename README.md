@@ -1,4 +1,4 @@
-# MG002-monitoramento
+# MG002-dashboard
 projeto-ada
 
 Observação sobre a base de dados
