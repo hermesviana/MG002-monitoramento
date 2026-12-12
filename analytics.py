@@ -96,9 +96,9 @@ def historico_feed(feed, limite=LIMITE_HISTORICO):
 # ==========================
 
 st.set_page_config(
-    page_title="Sistema de Monitoramento GLP",
+    page_title="MG002",
     page_icon="📡",
-    layout="wide"
+    layout="centered"
 )
 
 st_autorefresh(
@@ -135,40 +135,39 @@ df_alerta = historico_feed(
 # ==========================
 # CABEÇALHO
 # ==========================
+st.title("📡 MG002")
 
-st.title("📡 Sistema de Monitoramento GLP")
+st.caption(
+    "Monitoramento Inteligente de GLP"
+)
 
-col1, col2, col3 = st.columns(3)
+st.subheader("📊 Status Atual")
 
-with col1:
-
-    try:
-        st.metric(
-            "⚖️ Peso",
-            f"{float(peso):.2f} kg"
-        )
-    except:
-        st.metric("⚖️ Peso", peso)
-
-with col2:
-
-    try:
-        st.metric(
-            "🛢️ Disponível",
-            f"{float(disponivel):.2f} %"
-        )
-    except:
-        st.metric(
-            "🛢️ Disponível",
-            disponivel
-        )
-with col3:
+try:
     st.metric(
-        "🚨 Alerta",
-        alerta
+        "⚖️ Peso Atual",
+        f"{float(peso):.2f} kg"
+    )
+except:
+    st.metric("⚖️ Peso Atual", peso)
+
+try:
+    st.metric(
+        "🛢️ GLP Disponível",
+        f"{float(disponivel):.2f} %"
+    )
+except:
+    st.metric(
+        "🛢️ GLP Disponível",
+        disponivel
     )
 
-st.success("Sistema Online ✅")
+st.metric(
+    "🚨 Alerta",
+    alerta
+)
+
+st.success("🟢 Sistema Online")
 
 # ==========================
 # ÚLTIMA ATUALIZAÇÃO
@@ -192,13 +191,7 @@ st.divider()
 # GRÁFICOS
 # ==========================
 
-col1, col2 = st.columns(2)
-
-# --------------------------
-# PESO
-# --------------------------
-
-with col1:
+with st.expander("📈 Histórico de Peso"):
 
     if not df_peso.empty:
 
@@ -210,7 +203,7 @@ with col1:
         )
 
         fig_peso.update_layout(
-            height=380,
+            height=350,
             xaxis_title="Horário",
             yaxis_title="Peso (kg)"
         )
@@ -220,11 +213,7 @@ with col1:
             width="stretch"
         )
 
-# --------------------------
-# CONSUMO
-# --------------------------
-
-with col2:
+with st.expander("🛢️ Histórico de GLP"):
 
     if not df_disponivel.empty:
 
@@ -236,7 +225,7 @@ with col2:
         )
 
         fig_disponivel.update_layout(
-            height=380,
+            height=350,
             xaxis_title="Horário",
             yaxis_title="GLP Disponível (%)"
         )
@@ -245,76 +234,64 @@ with col2:
             fig_disponivel,
             width="stretch"
         )
-# ==========================
-# TIMELINE DE ALERTAS
-# ==========================
 
-st.divider()
+with st.expander("🚨 Alertas e Eventos"):
 
-st.subheader(
-    "🚨 Linha do Tempo de Alertas"
-)
+    if not df_alerta.empty:
 
-if not df_alerta.empty:
+        mapa_cores = {
+            "Normal": "#2ecc71",
+            "Atenção": "#f1c40f",
+            "Alerta": "#e74c3c"
+        }
 
-    mapa_cores = {
-        "Normal": "#2ecc71",
-        "Atenção": "#f1c40f",
-        "Alerta": "#e74c3c"
-    }
-
-    fig_alerta = px.scatter(
-        df_alerta,
-        x="created_at",
-        y=["Status"] * len(df_alerta),
-        color="value",
-        color_discrete_map=mapa_cores,
-        title="Eventos de Status"
-    )
-
-    fig_alerta.update_layout(
-        height=220,
-        yaxis_title=""
-    )
-
-    st.plotly_chart(
-        fig_alerta,
-        width="stretch"
-    )
-# ==========================
-# TABELA DE EVENTOS
-# ==========================
-
-if not df_alerta.empty:
-
-    alertas_reais = df_alerta[
-        df_alerta["value"] != "Normal"
-    ]
-
-    if not alertas_reais.empty:
-
-        st.subheader(
-            "📋 Histórico de Alertas"
+        fig_alerta = px.scatter(
+            df_alerta,
+            x="created_at",
+            y=["Status"] * len(df_alerta),
+            color="value",
+            color_discrete_map=mapa_cores,
+            title="Eventos de Status"
         )
 
-        tabela = (
-            alertas_reais[
-                ["created_at", "value"]
-            ]
-            .sort_values(
-                "created_at",
-                ascending=False
+        fig_alerta.update_layout(
+            height=220,
+            yaxis_title=""
+        )
+
+        st.plotly_chart(
+            fig_alerta,
+            width="stretch"
+        )
+
+        alertas_reais = df_alerta[
+            df_alerta["value"] != "Normal"
+        ]
+
+        if not alertas_reais.empty:
+
+            st.subheader(
+                "📋 Histórico de Alertas"
             )
-            .rename(
-                columns={
-                    "created_at": "Horário",
-                    "value": "Status"
-                }
-            )
-        )
 
-        st.dataframe(
-            tabela,
-            width="stretch",
-            hide_index=True
-        )
+            tabela = (
+                alertas_reais[
+                    ["created_at", "value"]
+                ]
+                .sort_values(
+                    "created_at",
+                    ascending=False
+                )
+                .rename(
+                    columns={
+                        "created_at": "Horário",
+                        "value": "Status"
+                    }
+                )
+            )
+
+            st.dataframe(
+                tabela,
+                width="stretch",
+                hide_index=True
+            )
